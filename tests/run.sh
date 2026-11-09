@@ -48,6 +48,8 @@ expected() { # profile -> "target package-path" lines
 .config/nvim $nvim/.config/nvim
 .config/starship.toml starship/.config/starship.toml
 .psqlrc psql/.psqlrc"
+  [ "$1" = workstation ] && echo ".config/herdr/config.toml herdr/.config/herdr/config.toml"
+  return 0
 }
 links_ok() { # profile: every expected target is a link resolving into the repo
   local dst src rc=0
@@ -62,6 +64,8 @@ config_is_real_dir() { [ -d "$H/.config" ] && [ ! -L "$H/.config" ]; }
 # stow may remove an emptied ~/.config, which is fine; it must never fold it
 # into a link to the repo
 config_not_folded() { [ ! -L "$H/.config" ]; }
+# herdr writes sessions/ and plugins/ there, so it must never be a link
+herdr_dir_is_real() { [ -d "$H/.config/herdr" ] && [ ! -L "$H/.config/herdr" ]; }
 
 repo_before="$(snapshot "$REPO")"
 
@@ -98,6 +102,9 @@ for profile in workstation server minimal; do
   [ "$rc" = 0 ] || show "$out"
   check "expected links" links_ok "$profile"
   check "~/.config is a real directory" config_is_real_dir
+  if [ "$profile" = workstation ]; then
+    check "~/.config/herdr is a real directory, not folded into the repo" herdr_dir_is_real
+  fi
   check "no backup when nothing was in the way" [ ! -e "$H/.dotfiles-backup" ]
   before="$(snapshot "$H")"
   inst --profile "$profile" >/dev/null 2>&1
@@ -112,8 +119,8 @@ for profile in server minimal workstation minimal server; do
   check "-> $profile: ~/.config never becomes a link" config_not_folded
 done
 inst --profile minimal >/dev/null 2>&1
-check "minimal leaves no tmux/nvim links behind" \
-  bash -c '[ ! -e "$1/.config/tmux" ] && [ ! -e "$1/.config/nvim" ]' _ "$H"
+check "minimal leaves no tmux/nvim/herdr links behind" \
+  bash -c '[ ! -e "$1/.config/tmux" ] && [ ! -e "$1/.config/nvim" ] && [ ! -e "$1/.config/herdr/config.toml" ]' _ "$H"
 
 # ── Dry run ──────────────────────────────────────────────────────────────────
 section "dry run"
@@ -144,6 +151,20 @@ check "old ~/.config/nvim backed up intact" grep -qx 'old init' "$b/.config/nvim
 check "unrelated ~/.config files untouched" grep -qx 'unrelated' "$H/.config/other.conf"
 inst --profile workstation >/dev/null 2>&1
 check "re-run makes no second backup" [ "$(find "$H/.dotfiles-backup" -mindepth 1 -maxdepth 1 | wc -l)" = 1 ]
+
+new_home   # herdr already run here: its own config plus session state
+mkdir -p "$H/.config/herdr/sessions"
+printf 'old herdr\n' > "$H/.config/herdr/config.toml"
+printf 'state\n' > "$H/.config/herdr/sessions/main.json"
+out="$(inst --profile workstation 2>&1)" && rc=0 || rc=$?
+check "existing ~/.config/herdr: installs" [ "$rc" = 0 ]
+[ "$rc" = 0 ] || show "$out"
+check "existing ~/.config/herdr: config.toml linked" links_ok workstation
+check "existing ~/.config/herdr: still a real directory" herdr_dir_is_real
+check "existing ~/.config/herdr: session state left in place" grep -qx state "$H/.config/herdr/sessions/main.json"
+b="$(find "$H/.dotfiles-backup" -mindepth 1 -maxdepth 1)"
+check "existing ~/.config/herdr: only config.toml backed up" \
+  bash -c 'grep -qx "old herdr" "$1/.config/herdr/config.toml" && [ ! -e "$1/.config/herdr/sessions" ]' _ "$b"
 
 new_home
 ln -s /somewhere/else "$H/.vimrc"
@@ -206,7 +227,7 @@ section "missing programs"
 # Everything on PATH except the programs the configs are for
 notools="$WORK/no-tools"; mkdir -p "$notools"
 for d in /bin /usr/bin /usr/local/bin; do
-  [ -d "$d" ] && find "$d" -maxdepth 1 ! -type d ! -name tmux ! -name nvim ! -name starship ! -name tree-sitter \
+  [ -d "$d" ] && find "$d" -maxdepth 1 ! -type d ! -name tmux ! -name nvim ! -name starship ! -name tree-sitter ! -name herdr \
     -exec ln -sf -t "$notools" {} +
 done
 new_home
@@ -257,6 +278,8 @@ check "server without starship: plans to download it" grep -q '^download to ~/.l
 out="$(env HOME="$H" PATH="$notools" "$REPO/bootstrap.sh" --profile workstation --dry-run 2>&1)" && rc=0 || rc=$?
 check "workstation without tree-sitter: exits 0 and plans to download it" \
   bash -c '[ "$1" = 0 ] && grep -q "^download to ~/.local:.*tree-sitter" <<< "$2"' _ "$rc" "$out"
+check "workstation without herdr: plans to download it" grep -q '^download to ~/.local:.*herdr' <<< "$out"
+check "server: no herdr" bash -c '! env HOME="$1" PATH="$2" "$3/bootstrap.sh" --profile server --dry-run 2>&1 | grep -q "^download.*herdr"' _ "$H" "$notools" "$REPO"
 fi  # stow available
 
 # ── Bash ─────────────────────────────────────────────────────────────────────

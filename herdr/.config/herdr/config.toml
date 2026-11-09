@@ -1,0 +1,19 @@
+onboarding = false
+# herdr: terminal multiplexer for AI coding agents (https://herdr.dev)
+# Linked from ~/dotfiles/herdr/.config/herdr/config.toml. Edits made in
+# herdr's settings screen are written through the link, into the repo.
+#
+# Every setting with its default:  herdr --default-config
+# Reference:                       https://herdr.dev/docs/config-reference/
+# Apply edits to a running server: prefix+shift+r (or herdr server reload-config)
+#
+# First run shows onboarding, which installs agent hooks (e.g. for Claude
+# Code) and then writes `onboarding = false` here. The hooks live in each
+# machine's ~/.claude, not in this file, so on other machines run
+# `herdr integration install claude` once.
+
+[keys]
+# Not Ctrl-s: that stays tmux's, so a tmux inside herdr (e.g. `ssh db1; tm`)
+# still gets its own prefix. Learn first: prefix+c tab, prefix+v / prefix+minus
+# split, prefix+h/j/k/l move, prefix+w workspaces, prefix+q detach, prefix+? help.
+prefix = "ctrl+b"

@@ -2,3 +2,8 @@
 # files (~/.bashrc.local, ~/.gitconfig.local, ~/.vimrc.local) live in HOME,
 # outside the repo. Neovim's are listed in nvim/.config/nvim/.gitignore.
 tmux/.config/tmux/local.conf
+# herdr writes sessions/ and plugins/ beside config.toml. install.sh keeps
+# ~/.config/herdr a real directory so they never get here; this is the
+# backstop for a hand-run `stow herdr`.
+herdr/.config/herdr/*
+!herdr/.config/herdr/config.toml

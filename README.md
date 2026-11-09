@@ -1,6 +1,6 @@
 # dotfiles
 
-Personal Bash, tmux, Neovim, Vim, Git, Starship and psql settings for one
+Personal Bash, tmux, Neovim, Vim, Git, Starship, psql and herdr settings for one
 person working across:
 
 - a **workstation**: WSL Ubuntu or a Linux desktop, with a full Neovim IDE
@@ -83,6 +83,7 @@ like `$HOME`):
 | `nvim-lite` | `~/.config/nvim/`: no plugins, no network, OSC 52 copy | | ✓ | |
 | `starship` | `~/.config/starship.toml` | ✓ | ✓ | |
 | `psql` | `~/.psqlrc` | ✓ | ✓ | |
+| `herdr` | `~/.config/herdr/config.toml` ([herdr](#herdr)) | ✓ | | |
 
 Packages are the only difference between profiles. The config files
 themselves are the same on every machine. Anything optional (fzf, zoxide,
@@ -91,7 +92,11 @@ only when that program is installed. A bare container therefore gets plain
 Bash, and nothing errors.
 
 Want stow directly? `stow -d ~/dotfiles -t ~ bash git vim tmux nvim-lite`
-does the same as `--profile server` minus the backup step.
+does the same as `--profile server` minus the backup step. For `herdr`, run
+`mkdir -p ~/.config/herdr` first: herdr keeps its sessions and plugins in
+that directory, so `install.sh` keeps it a real directory and links only
+`config.toml` into it. Left to itself, stow would make the whole directory
+a link into the repo.
 
 ### Without stow
 
@@ -114,7 +119,7 @@ skipped, however it got there, so re-running is safe:
 |---|---|---|
 | minimal | stow git vim | |
 | server | + tmux neovim fzf ripgrep jq curl ca-certificates | starship |
-| workstation | + zoxide fd-find direnv shellcheck build-essential unzip nodejs npm golang-go python3-venv (Neovim from the release instead) | Neovim 0.12+ (`~/.local/opt/nvim`), tree-sitter CLI, starship |
+| workstation | + zoxide fd-find direnv shellcheck build-essential unzip nodejs npm golang-go python3-venv (Neovim from the release instead) | Neovim 0.12+ (`~/.local/opt/nvim`), tree-sitter CLI, starship, herdr |
 
 Packages a release doesn't have (e.g. zoxide before Ubuntu 22.04) are
 skipped with a warning. Without apt or sudo it lists what to install and
@@ -122,7 +127,7 @@ carries on. Release builds come from each project's latest GitHub release
 (x86_64 and arm64). Not included: a Nerd Font for the terminal, and
 anything per-project.
 
-`install.sh` notes any of tmux, nvim and starship that are missing for the
+`install.sh` notes any of tmux, nvim, starship and herdr that are missing for the
 profile it linked, and a Neovim too old for the IDE config.
 
 Every program is optional. Without one, the configs still load:
@@ -136,6 +141,7 @@ Every program is optional. Without one, the configs still load:
 | starship | prompt (not in older Ubuntu repos, hence the release build) |
 | direnv | per-project env from `.envrc` (keep secrets in gitignored `.envrc` files) |
 | ripgrep, fd, jq | search and JSON; Telescope uses rg/fd |
+| herdr | multiplexer for AI coding agents; see [herdr](#herdr) |
 
 ## Updating
 
@@ -150,6 +156,11 @@ exec bash        # tmux: prefix r; nvim: restart
 If you delete or rename a file in a package, run `stow -R -d ~/dotfiles -t ~
 <package>` once to drop the old link. On the workstation, after a pull run
 `nvim -c "Lazy restore" -c qa` to match `lazy-lock.json`.
+
+A pull that adds a *program* (as herdr did) needs `./bootstrap.sh --profile
+<same profile>` instead of `install.sh`. It installs only what is missing,
+then links. Programs themselves aren't updated by a pull: bootstrap skips
+anything already on PATH. Update herdr with `herdr update`.
 
 ## Per-machine settings (never committed)
 
@@ -282,6 +293,32 @@ What needs checking by hand, because it depends on your terminal:
 4. Windows Terminal: OSC 52 writes are on by default. Large copies (above
    ~100 KB) may be dropped by some terminals.
 
+## herdr
+
+[herdr](https://herdr.dev) is a terminal multiplexer for AI coding agents
+(Claude Code, Codex, ...). It shows each agent's state (working, blocked,
+done) in a sidebar, and keeps panes running in a background server across
+detaches and lost SSH connections. Workstation only; on another profile,
+add `herdr` to that profile in both scripts.
+
+```sh
+herdr                              # start, or reattach
+herdr integration install claude   # once per machine, if onboarding was skipped
+herdr update                       # self-update (bootstrap put it in ~/.local/bin)
+```
+
+Prefix `Ctrl-b`, herdr's default. `Ctrl-s` stays tmux's, so a tmux inside a
+herdr pane (`ssh db1`, `tm`) still gets its own prefix. `prefix ?` lists
+every binding. Mouse works for panes, tabs and splits.
+
+The first run shows onboarding, which installs agent hooks into that
+machine's `~/.claude` and writes `onboarding = false` to `config.toml`.
+`config.toml` is a link into the repo, so that line, and anything changed
+in herdr's settings screen, shows up in `git diff`. Commit it like any
+other edit. The hooks aren't in the repo, so on other machines run
+`herdr integration install claude`. Sessions and plugins stay in
+`~/.config/herdr/`, which is a real directory and never in git.
+
 ## psql
 
 `~/.psqlrc` changes only interactive behaviour:
@@ -315,6 +352,7 @@ shellcheck install.sh bootstrap.sh tests/run.sh bash/.bashrc bash/.bashrc.d/*.sh
 What the tests cover. Each runs in a throwaway HOME against a copy of the
 repo cloned at a path with spaces:
 - every profile, re-runs, and profile switches
+- `~/.config/herdr` stays a real directory, and existing herdr state is left alone
 - dry-run and uninstall changing nothing
 - backups of a stock `~/.bashrc`, and stow's refusal on a foreign link
 - migration from the old installer's absolute links

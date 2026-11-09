@@ -17,10 +17,10 @@ set -euo pipefail
 
 DOTFILES="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
-ALL="bash git vim tmux nvim nvim-lite starship psql"
+ALL="bash git vim tmux nvim nvim-lite starship psql herdr"
 packages() {
   case "$1" in
-    workstation) echo "bash git vim tmux nvim starship psql" ;;
+    workstation) echo "bash git vim tmux nvim starship psql herdr" ;;
     server)      echo "bash git vim tmux nvim-lite starship psql" ;;
     minimal)     echo "bash git vim" ;;
     *) return 1 ;;
@@ -55,9 +55,25 @@ stow_() { # stow with our dir/target; --simulate on a dry run
   stow --dir="$DOTFILES" --target="$HOME" --verbose=1 "${sim[@]}" "$@"
 }
 
+# Does package $1 have anything linked into HOME (folded or per file)?
+# Only those are handed to `stow --delete`: stow 2.3/2.4 can abort when it
+# unlinks the last link in ~/.config, removes the now-empty directory, then
+# meets a package that was never linked there.
+linked() {
+  local f
+  while IFS= read -r f; do
+    [ "$(readlink -f "$HOME/${f#"$DOTFILES/$1/"}")" = "$f" ] && return 0
+  done < <(find "$DOTFILES/$1" -mindepth 1 \( -type f -o -type l \))
+  return 1
+}
+
 if [ "$UNINSTALL" = 1 ]; then
+  del=""
+  for p in $ALL; do
+    if linked "$p"; then del="$del $p"; fi
+  done
   # shellcheck disable=SC2086  # word-split the package list
-  stow_ --delete $ALL
+  if [ -n "$del" ]; then stow_ --delete $del; fi
   echo "unlinked. Earlier originals, if any, are in ~/.dotfiles-backup/"
   exit 0
 fi
@@ -74,11 +90,20 @@ if [ -L "$HOME/.config" ]; then
 fi
 # (it is created in step 3 below, so a dry run or refused run creates nothing)
 
-# Packages outside this profile get unlinked (e.g. nvim-lite when a machine
-# moves to workstation). Stow ignores packages that were never linked.
+# Config directories the program also writes its own state into: herdr keeps
+# sessions/ and plugins/ next to config.toml. Folded, that state would land
+# in the repo. Step 3 creates these as real directories before stowing, so
+# stow links the files inside them instead, and step 1 plans per file.
+NOFOLD=".config/herdr"
+
+# Packages outside this profile that are linked get unlinked (e.g. nvim-lite
+# when a machine moves to workstation).
 others=""
 for p in $ALL; do
-  case " $PKGS " in *" $p "*) ;; *) others="$others $p" ;; esac
+  case " $PKGS " in
+    *" $p "*) ;;
+    *) if linked "$p"; then others="$others $p"; fi ;;
+  esac
 done
 
 # ── 1. Plan (changes nothing) ────────────────────────────────────────────────
@@ -89,26 +114,38 @@ done
 # Relative links are stow's own, and anything else it will report itself.
 backup="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
 clear_rel=() clear_old=()   # path under HOME; old link target, or "" = move
+plan() { # rel: path under HOME that package $p will link
+  local dst="$HOME/$1" target
+  if [ -L "$dst" ]; then
+    target="$(readlink "$dst")"
+    case "$target" in
+      "$DOTFILES"/*) clear_rel+=("$1") clear_old+=("$target")
+                     echo "replacing old absolute link ~/$1" ;;
+    esac
+  elif [ -e "$dst" ]; then
+    # Never move something that is really part of this repo (reached
+    # through a linked parent directory)
+    case "$(readlink -f "$dst")" in "$DOTFILES"/*) return 0 ;; esac
+    clear_rel+=("$1") clear_old+=("")
+    echo "moving ~/$1 to ${backup/#"$HOME"/\~}/$1"
+  fi
+}
 for p in $PKGS; do
   for src in "$DOTFILES/$p"/.[!.]* "$DOTFILES/$p"/.config/*; do
     if [ ! -e "$src" ] || [ "${src##*/}" = .config ]; then
       continue
     fi
     rel="${src#"$DOTFILES/$p/"}"
-    dst="$HOME/$rel"
-    if [ -L "$dst" ]; then
-      target="$(readlink "$dst")"
-      case "$target" in
-        "$DOTFILES"/*) clear_rel+=("$rel") clear_old+=("$target")
-                       echo "replacing old absolute link ~/$rel" ;;
-      esac
-    elif [ -e "$dst" ]; then
-      # Never move something that is really part of this repo (reached
-      # through a linked parent directory)
-      case "$(readlink -f "$dst")" in "$DOTFILES"/*) continue ;; esac
-      clear_rel+=("$rel") clear_old+=("")
-      echo "moving ~/$rel to ${backup/#"$HOME"/\~}/$rel"
-    fi
+    case " $NOFOLD " in
+      *" $rel "*)   # its files, not the directory (which holds app state)
+        if [ ! -e "$HOME/$rel" ]; then
+          echo "creating ~/$rel as a real directory, then linking the files inside it"
+        fi
+        for f in "$src"/* "$src"/.[!.]*; do
+          if [ -e "$f" ]; then plan "$rel/${f##*/}"; fi
+        done ;;
+      *) plan "$rel" ;;
+    esac
   done
 done
 
@@ -147,6 +184,11 @@ if [ "$DRY_RUN" = 1 ]; then
 else
   # ── 3. Execute ─────────────────────────────────────────────────────────────
   mkdir -p "$HOME/.config"
+  for p in $PKGS; do
+    for d in $NOFOLD; do
+      if [ -d "$DOTFILES/$p/$d" ]; then mkdir -p "$HOME/$d"; fi
+    done
+  done
   for i in "${!clear_rel[@]}"; do
     rel="${clear_rel[$i]}"
     if [ -n "${clear_old[$i]}" ]; then
@@ -186,7 +228,7 @@ missing=""
 for p in $PKGS; do
   case "$p" in
     nvim | nvim-lite) prog=nvim ;;
-    tmux | starship) prog="$p" ;;
+    tmux | starship | herdr) prog="$p" ;;
     *) continue ;;
   esac
   PATH="/opt/nvim/bin:$HOME/.local/bin:$PATH" command -v "$prog" >/dev/null 2>&1 ||

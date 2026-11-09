@@ -6,7 +6,7 @@
 # install.sh only links config. This is the one-command setup for a new box:
 #   * apt packages (Debian/Ubuntu), through sudo unless already root
 #   * release builds apt doesn't have or has too old, into ~/.local (no
-#     sudo): Neovim 0.12+ and the tree-sitter CLI for the workstation IDE,
+#     sudo): Neovim 0.12+, the tree-sitter CLI and herdr for the workstation,
 #     starship wherever its config is linked
 #   * then install.sh with the same profile
 # Safe to re-run: anything already on PATH is skipped, so a tool installed
@@ -88,13 +88,15 @@ if [ "$PROFILE" = workstation ]; then
   fi
   v="$(ts_version)"
   if [ -z "$v" ] || ! version_ge "$v" 0.26.1; then need_get="$need_get tree-sitter"; fi
+  # Same place herdr's own installer uses, so `herdr update` keeps it current
+  have herdr || need_get="$need_get herdr"
 fi
 if [ "$PROFILE" != minimal ] && ! have starship; then need_get="$need_get starship"; fi
 need_get="${need_get# }"
 
 case "$(uname -m)" in
-  x86_64) nvim_arch=x86_64 ts_arch=x64 ss_arch=x86_64 ;;
-  aarch64 | arm64) nvim_arch=arm64 ts_arch=arm64 ss_arch=aarch64 ;;
+  x86_64) nvim_arch=x86_64 ts_arch=x64 ss_arch=x86_64 hd_arch=x86_64 ;;
+  aarch64 | arm64) nvim_arch=arm64 ts_arch=arm64 ss_arch=aarch64 hd_arch=aarch64 ;;
   *)
     [ -z "$need_get" ] || echo "warning: no release builds for $(uname -m); skipping: $need_get" >&2
     need_get="" ;;
@@ -166,6 +168,11 @@ if [ -n "$need_get" ]; then
         get "starship/starship/releases/latest/download/starship-$ss_arch-unknown-linux-musl.tar.gz" "$tmp/ss.tgz"
         tar -xzf "$tmp/ss.tgz" -C "$tmp" starship
         mv "$tmp/starship" "$HOME/.local/bin/starship"
+        ;;
+      herdr)
+        get "herdrdev/herdr/releases/latest/download/herdr-linux-$hd_arch" "$tmp/herdr"
+        chmod +x "$tmp/herdr"
+        mv "$tmp/herdr" "$HOME/.local/bin/herdr"
         ;;
     esac
   done
