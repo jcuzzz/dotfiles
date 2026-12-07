@@ -17,10 +17,10 @@ set -euo pipefail
 
 DOTFILES="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
-ALL="bash git vim tmux nvim nvim-lite starship psql herdr"
+ALL="bash git vim tmux nvim nvim-lite starship psql herdr claude"
 packages() {
   case "$1" in
-    workstation) echo "bash git vim tmux nvim starship psql herdr" ;;
+    workstation) echo "bash git vim tmux nvim starship psql herdr claude" ;;
     server)      echo "bash git vim tmux nvim-lite starship psql" ;;
     minimal)     echo "bash git vim" ;;
     *) return 1 ;;
@@ -91,10 +91,11 @@ fi
 # (it is created in step 3 below, so a dry run or refused run creates nothing)
 
 # Config directories the program also writes its own state into: herdr keeps
-# sessions/ and plugins/ next to config.toml. Folded, that state would land
+# sessions/ and plugins/ next to config.toml, Claude Code its credentials and
+# history next to settings.json. Folded, that state would land
 # in the repo. Step 3 creates these as real directories before stowing, so
 # stow links the files inside them instead, and step 1 plans per file.
-NOFOLD=".config/herdr"
+NOFOLD=".config/herdr .claude"
 
 # Packages outside this profile that are linked get unlinked (e.g. nvim-lite
 # when a machine moves to workstation).

@@ -7,3 +7,6 @@ tmux/.config/tmux/local.conf
 # backstop for a hand-run `stow herdr`.
 herdr/.config/herdr/*
 !herdr/.config/herdr/config.toml
+# Same for Claude Code: only settings.json belongs here
+claude/.claude/*
+!claude/.claude/settings.json

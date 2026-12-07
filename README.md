@@ -1,7 +1,7 @@
 # dotfiles
 
-Personal Bash, tmux, Neovim, Vim, Git, Starship, psql and herdr settings for one
-person working across:
+Personal Bash, tmux, Neovim, Vim, Git, Starship, psql, herdr and Claude Code
+settings for one person working across:
 
 - a **workstation**: WSL Ubuntu or a Linux desktop, with a full Neovim IDE
 - **servers**: Ubuntu/Debian VMs reached over SSH (PostgreSQL/dbt warehouse
@@ -84,6 +84,7 @@ like `$HOME`):
 | `starship` | `~/.config/starship.toml` | ✓ | ✓ | |
 | `psql` | `~/.psqlrc` | ✓ | ✓ | |
 | `herdr` | `~/.config/herdr/config.toml` ([herdr](#herdr)) | ✓ | | |
+| `claude` | `~/.claude/settings.json` ([Claude Code](#claude-code)) | ✓ | | |
 
 Packages are the only difference between profiles. The config files
 themselves are the same on every machine. Anything optional (fzf, zoxide,
@@ -96,7 +97,7 @@ does the same as `--profile server` minus the backup step. For `herdr`, run
 `mkdir -p ~/.config/herdr` first: herdr keeps its sessions and plugins in
 that directory, so `install.sh` keeps it a real directory and links only
 `config.toml` into it. Left to itself, stow would make the whole directory
-a link into the repo.
+a link into the repo. The same goes for `claude`: `mkdir -p ~/.claude` first.
 
 ### Without stow
 
@@ -319,6 +320,15 @@ other edit. The hooks aren't in the repo, so on other machines run
 `herdr integration install claude`. Sessions and plugins stay in
 `~/.config/herdr/`, which is a real directory and never in git.
 
+## Claude Code
+
+`~/.claude/settings.json` is a link into the repo, so it applies on every
+workstation. It turns off Claude's co-author line in commits and PRs
+(`attribution`), and carries the herdr hook that `herdr integration install
+claude` added. Credentials, history and the hook script stay in `~/.claude/`,
+which is a real directory and never in git. A setting changed from inside
+Claude Code shows up in `git diff`; commit it like any other edit.
+
 ## psql
 
 `~/.psqlrc` changes only interactive behaviour:
@@ -353,6 +363,7 @@ What the tests cover. Each runs in a throwaway HOME against a copy of the
 repo cloned at a path with spaces:
 - every profile, re-runs, and profile switches
 - `~/.config/herdr` stays a real directory, and existing herdr state is left alone
+- `~/.claude` stays a real directory
 - dry-run and uninstall changing nothing
 - backups of a stock `~/.bashrc`, and stow's refusal on a foreign link
 - migration from the old installer's absolute links
