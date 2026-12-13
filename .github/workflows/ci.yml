@@ -78,3 +78,39 @@ jobs:
           bash -ic 'nvim --headless -u NONE -c "if !has(\"nvim-0.12\") | cquit | endif" -c qa'
           bash -ic 'tree-sitter --version'
           bash -ic 'herdr --version'
+
+  fedora:
+    # bootstrap.sh with dnf, as root in a bare Fedora container: first run,
+    # then a re-run that must find everything in place. Then the suite as
+    # an unprivileged user.
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [server, workstation]
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: ./bootstrap.sh --profile ${{ matrix.profile }}
+      - name: Re-run installs nothing and notes nothing missing
+        run: |
+          ./bootstrap.sh --profile ${{ matrix.profile }} | tee /tmp/rerun
+          grep -q "^programs: all present" /tmp/rerun
+          if grep -q "^note:" /tmp/rerun; then exit 1; fi
+      - name: A new shell has the programs
+        run: |
+          bash -ic 'command -v nvim tmux starship; nvim --version | head -n 1' | tee /tmp/shell
+          grep -q starship /tmp/shell
+      - if: matrix.profile == 'workstation'
+        name: Workstation has Neovim 0.12+, the tree-sitter CLI and herdr
+        run: |
+          bash -ic 'nvim --headless -u NONE -c "if !has(\"nvim-0.12\") | cquit | endif" -c qa'
+          bash -ic 'tree-sitter --version'
+          bash -ic 'herdr --version'
+      - name: Tests as an unprivileged user
+        run: |
+          dnf install -y -q util-linux
+          useradd -m tester
+          cp -a "$GITHUB_WORKSPACE" /home/tester/dotfiles
+          chown -R tester: /home/tester/dotfiles
+          runuser -u tester -- /home/tester/dotfiles/tests/run.sh

@@ -44,7 +44,7 @@ done
 PKGS="$(packages "$PROFILE")" || { echo "unknown profile: $PROFILE" >&2; exit 2; }
 
 if ! command -v stow >/dev/null 2>&1; then
-  echo "error: GNU Stow is not installed. Run: sudo apt install stow" >&2
+  echo "error: GNU Stow is not installed. Run: sudo apt install stow (Fedora: sudo dnf install stow)" >&2
   echo "       (no sudo? see README: 'Without stow')" >&2
   exit 1
 fi

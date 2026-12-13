@@ -19,6 +19,15 @@ case $- in
       *) return;;
 esac
 
+# Fedora/RHEL: bash there reads no system-wide file for interactive shells
+# by itself (Debian/Ubuntu's build reads /etc/bash.bashrc), so the stock
+# ~/.bashrc sources /etc/bashrc: completion, umask, the terminal's
+# current-directory tracking. Done first so the settings below win.
+# shellcheck disable=SC1091
+if [ -f /etc/bashrc ] && [ -z "${BASHRCSOURCED:-}" ]; then
+    . /etc/bashrc
+fi
+
 # don't put duplicate lines or lines starting with space in the history.
 # See bash(1) for more options
 HISTCONTROL=ignoreboth

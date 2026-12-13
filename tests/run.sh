@@ -74,7 +74,8 @@ repo_before="$(snapshot "$REPO")"
 
 # ── Lint ─────────────────────────────────────────────────────────────────────
 section "syntax"
-for f in install.sh bootstrap.sh tests/run.sh bash/.bashrc bash/.bashrc.d/*.sh; do
+for f in install.sh bootstrap.sh tests/run.sh bash/.bashrc "$SRC"/bash/.bashrc.d/*.sh; do
+  f="${f#"$SRC/"}"   # the glob is matched in $SRC, wherever this runs from
   check "bash -n $f" bash -n "$SRC/$f"
 done
 
@@ -274,7 +275,7 @@ for profile in workstation server minimal; do
   check "$profile --dry-run: exits 0" [ "$rc" = 0 ]
   [ "$rc" = 0 ] || show "$out"
   check "$profile --dry-run: shows the plan and install.sh's" \
-    bash -c 'grep -q "^apt install:" <<< "$1" && grep -q "moving ~/.bashrc" <<< "$1"' _ "$out"
+    bash -c 'grep -Eq "^(apt|dnf) install:" <<< "$1" && grep -q "moving ~/.bashrc" <<< "$1"' _ "$out"
   check "$profile --dry-run: nothing changed" [ "$before" = "$(snapshot "$H")" ]
 done
 out="$(env HOME="$H" PATH="$notools" "$REPO/bootstrap.sh" --profile server --dry-run 2>&1)"
@@ -283,6 +284,24 @@ out="$(env HOME="$H" PATH="$notools" "$REPO/bootstrap.sh" --profile workstation 
 check "workstation without tree-sitter: exits 0 and plans to download it" \
   bash -c '[ "$1" = 0 ] && grep -q "^download to ~/.local:.*tree-sitter" <<< "$2"' _ "$rc" "$out"
 check "workstation without herdr: plans to download it" grep -q '^download to ~/.local:.*herdr' <<< "$out"
+# Package names per package manager: a PATH without the programs whose
+# names differ, and a stub apt-get or dnf (a dry run never calls it)
+for pm in apt-get dnf; do
+  pmtools="$WORK/pm-$pm"; mkdir -p "$pmtools"
+  for d in /bin /usr/bin /usr/local/bin; do
+    [ -d "$d" ] && find "$d" -maxdepth 1 ! -type d ! -name apt-get ! -name dnf ! -name shellcheck \
+      ! -name cc ! -name make ! -name vim ! -name go ! -name npm -exec ln -sf -t "$pmtools" {} +
+  done
+  printf '#!/bin/sh\nexit 1\n' > "$pmtools/$pm"; chmod +x "$pmtools/$pm"
+done
+out="$(env HOME="$H" PATH="$WORK/pm-dnf" "$REPO/bootstrap.sh" --profile workstation --dry-run 2>&1)"
+check "dnf: Fedora package names" \
+  bash -c 'l="$(grep "^dnf install:" <<< "$1")" && for n in ShellCheck gcc make vim-enhanced golang nodejs-npm; do
+    grep -qw -- "$n" <<< "$l" || exit 1; done; ! grep -qwE "build-essential|shellcheck|golang-go" <<< "$l"' _ "$out"
+out="$(env HOME="$H" PATH="$WORK/pm-apt-get" "$REPO/bootstrap.sh" --profile workstation --dry-run 2>&1)"
+check "apt: Debian package names" \
+  bash -c 'l="$(grep "^apt install:" <<< "$1")" && for n in shellcheck build-essential vim golang-go; do
+    grep -qw -- "$n" <<< "$l" || exit 1; done' _ "$out"
 check "server: no herdr" bash -c '! env HOME="$1" PATH="$2" "$3/bootstrap.sh" --profile server --dry-run 2>&1 | grep -q "^download.*herdr"' _ "$H" "$notools" "$REPO"
 fi  # stow available
 
@@ -311,10 +330,11 @@ check "~/.bashrc.local sourced" [ "$out" = alias ]
 # ~/.bashrc alone on a PATH with no optional tools. --norc skips the
 # distro's /etc/bash.bashrc: that is the system's file, not ours (Ubuntu
 # 24.04's calls `groups` and `cat` for its sudo hint), and this check is
-# about what the dotfiles themselves need.
+# about what the dotfiles themselves need. BASHRCSOURCED does the same for
+# Fedora's /etc/bashrc, which ~/.bashrc sources there (it calls grep, tr).
 bare="$WORK/bare-bin"; mkdir -p "$bare"
 for c in bash dirname readlink basename; do ln -sf "$(command -v "$c")" "$bare/$c"; done
-out="$(env -i HOME="$H" PATH="$bare" TERM=xterm "$bare/bash" --norc -i -c '. ~/.bashrc; type -t ll; echo "EDITOR=$EDITOR"' 2>&1 | filter)"
+out="$(env -i HOME="$H" PATH="$bare" TERM=xterm BASHRCSOURCED=Y "$bare/bash" --norc -i -c '. ~/.bashrc; type -t ll; echo "EDITOR=$EDITOR"' 2>&1 | filter)"
 check "~/.bashrc with no optional tools on PATH: no errors, EDITOR=vi" [ "$out" = $'alias\nEDITOR=vi' ]
 [ "$out" = $'alias\nEDITOR=vi' ] || show "$out"
 

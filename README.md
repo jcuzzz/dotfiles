@@ -3,7 +3,8 @@
 Personal Bash, tmux, Neovim, Vim, Git, Starship, psql, herdr and Claude Code
 settings for one person working across:
 
-- a **workstation**: WSL Ubuntu or a Linux desktop, with a full Neovim IDE
+- a **workstation**: WSL Ubuntu or a Linux desktop (Ubuntu or Fedora), with a
+  full Neovim IDE
 - **servers**: Ubuntu/Debian VMs reached over SSH (PostgreSQL/dbt warehouse
   VMs, cloud instances, homelab)
 - **minimal** environments: containers, recovery shells, unfamiliar boxes
@@ -16,7 +17,7 @@ and editor splits, vi copy mode, the same aliases.
 | Concern | Handled by |
 |---|---|
 | Personal shell, editor, tmux, git settings | **this repo**, linked with GNU Stow |
-| Installing programs (tmux, neovim, fzf, ...) | `bootstrap.sh` (apt + a few release builds), or apt by hand |
+| Installing programs (tmux, neovim, fzf, ...) | `bootstrap.sh` (apt or dnf + a few release builds), or by hand |
 | Servers: packages, users, SSH hardening, PostgreSQL, dbt | Ansible, kept separately |
 
 `install.sh` only links config: it installs no software, needs no sudo
@@ -36,7 +37,7 @@ runs `install.sh`. On a box where the programs are already there, or where
 Ansible handles them, link only:
 
 ```sh
-sudo apt install stow                    # once per machine
+sudo apt install stow                    # once per machine (Fedora: sudo dnf install stow)
 ~/dotfiles/install.sh --profile server
 ```
 
@@ -116,14 +117,18 @@ Or copy just `.bashrc`, `.bashrc.d/` and `.vimrc` over.
 `bootstrap.sh --profile NAME` installs these. Anything already on PATH is
 skipped, however it got there, so re-running is safe:
 
-| Profile | apt (with sudo, or as root) | Release builds into `~/.local` (no sudo) |
+| Profile | apt or dnf (with sudo, or as root) | Release builds into `~/.local` (no sudo) |
 |---|---|---|
 | minimal | stow git vim | |
 | server | + tmux neovim fzf ripgrep jq curl ca-certificates | starship |
 | workstation | + zoxide fd-find direnv shellcheck build-essential unzip nodejs npm golang-go python3-venv (Neovim from the release instead) | Neovim 0.12+ (`~/.local/opt/nvim`), tree-sitter CLI, starship, herdr |
 
-Packages a release doesn't have (e.g. zoxide before Ubuntu 22.04) are
-skipped with a warning. Without apt or sudo it lists what to install and
+The names are Debian's. On Fedora (or anywhere with dnf and no apt-get)
+bootstrap uses dnf and translates the few that differ: `build-essential` is
+`gcc make`, `vim` is `vim-enhanced`, `shellcheck` is `ShellCheck`,
+`golang-go` is `golang`, `npm` is `nodejs-npm`, and `python3-venv` is just
+`python3`. Packages a release doesn't have (e.g. zoxide before Ubuntu 22.04) are
+skipped with a warning. Without apt, dnf or sudo it lists what to install and
 carries on. Release builds come from each project's latest GitHub release
 (x86_64 and arm64). Not included: a Nerd Font for the terminal, and
 anything per-project.
@@ -197,6 +202,9 @@ or `~/.pg_service.conf`, cloud keys in `~/.aws/`, SSH keys in `~/.ssh/`.
 ## Shell
 
 `~/.bashrc` keeps Ubuntu's defaults plus a few additions:
+- on Fedora/RHEL, `/etc/bashrc` loaded first, as Fedora's stock `~/.bashrc`
+  does (completion, umask, the terminal's directory tracking). Debian and
+  Ubuntu's bash reads `/etc/bash.bashrc` by itself, and has no `/etc/bashrc`
 - larger history, timestamped, written after every command
 - `EDITOR` set to nvim, falling back to vim, then vi
 - `~/.local/bin` and `/opt/nvim/bin` added to PATH once
@@ -378,4 +386,6 @@ CI (`.github/workflows/ci.yml`) runs ShellCheck and the suite on Ubuntu
 24.04 with apt's stow, tmux, vim and neovim. It runs it again in a bare
 `ubuntu:24.04` container with only stow added. A third job runs
 `bootstrap.sh` for real, twice, for the server and workstation profiles:
-on an Ubuntu runner with sudo, and as root in a bare container.
+on an Ubuntu runner with sudo, and as root in a bare container. A Fedora
+job does the same with dnf, as root in a bare `fedora:latest` container,
+and runs the suite there as an unprivileged user with only stow added.

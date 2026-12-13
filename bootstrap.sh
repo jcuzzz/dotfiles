@@ -4,7 +4,8 @@
 #   ./bootstrap.sh [--profile workstation|server|minimal] [--dry-run]
 #
 # install.sh only links config. This is the one-command setup for a new box:
-#   * apt packages (Debian/Ubuntu), through sudo unless already root
+#   * system packages with apt (Debian/Ubuntu) or dnf (Fedora/RHEL),
+#     through sudo unless already root
 #   * release builds apt doesn't have or has too old, into ~/.local (no
 #     sudo): Neovim 0.12+, the tree-sitter CLI and herdr for the workstation,
 #     starship wherever its config is linked
@@ -16,6 +17,7 @@ set -euo pipefail
 
 DOTFILES="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
+# Debian names; dnf_names translates the few Fedora spells differently
 apt_packages() {
   case "$1" in
     workstation) echo "stow git vim tmux fzf ripgrep jq curl ca-certificates" \
@@ -48,6 +50,27 @@ APT="$(apt_packages "$PROFILE")" || { echo "unknown profile: $PROFILE" >&2; exit
 PATH="/opt/nvim/bin:$HOME/.local/bin:$PATH"
 
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# The system package manager: apt (Debian/Ubuntu) or dnf (Fedora/RHEL)
+if have apt-get; then PM=apt
+elif have dnf; then PM=dnf
+else PM=""
+fi
+# Debian package names -> Fedora's, one per line
+dnf_names() {
+  local p
+  for p in "$@"; do
+    case "$p" in
+      build-essential) printf '%s\n' gcc make ;;
+      golang-go) echo golang ;;
+      npm) echo nodejs-npm ;;
+      python3-venv) echo python3 ;;   # Fedora's python3 includes venv
+      shellcheck) echo ShellCheck ;;
+      vim) echo vim-enhanced ;;       # vim-minimal only provides vi
+      *) echo "$p" ;;
+    esac
+  done
+}
 # Is this apt package's program already here? Checked by command, not dpkg.
 present() {
   case "$1" in
@@ -75,6 +98,13 @@ for p in $APT; do
   present "$p" || need_apt="$need_apt $p"
 done
 need_apt="${need_apt# }"
+# In the package manager's own names
+need_pkg="$need_apt"
+if [ "$PM" = dnf ] && [ -n "$need_apt" ]; then
+  # shellcheck disable=SC2086  # word-split the package list
+  need_pkg="$(dnf_names $need_apt | tr '\n' ' ')"
+  need_pkg="${need_pkg% }"
+fi
 
 need_get=""
 if [ "$PROFILE" = workstation ]; then
@@ -103,34 +133,47 @@ case "$(uname -m)" in
 esac
 
 if [ "$DRY_RUN" = 1 ]; then
-  echo "apt install: ${need_apt:-nothing}"
+  echo "${PM:-apt} install: ${need_pkg:-nothing}"
   echo "download to ~/.local: ${need_get:-nothing}"
   echo
   exec "$DOTFILES/install.sh" --profile "$PROFILE" --dry-run
 fi
 
-# ── 2. apt ───────────────────────────────────────────────────────────────────
-if [ -n "$need_apt" ]; then
+# ── 2. System packages (apt or dnf) ──────────────────────────────────────────
+if [ -n "$need_pkg" ]; then
   sudo=()
   if [ "$(id -u)" != 0 ]; then sudo=(sudo); fi
-  if ! have apt-get; then
-    echo "warning: no apt-get here. Install these with your package manager:" >&2
+  if [ -z "$PM" ]; then
+    echo "warning: no apt-get or dnf here. Install these with your package manager:" >&2
     echo "         $need_apt" >&2
   elif [ ${#sudo[@]} -gt 0 ] && ! have sudo; then
-    echo "warning: not root and no sudo; skipping apt. Ask for: $need_apt" >&2
+    echo "warning: not root and no sudo; skipping $PM. Ask for: $need_pkg" >&2
   else
-    echo "apt install: $need_apt"
-    "${sudo[@]}" apt-get update -q
+    echo "$PM install: $need_pkg"
     # Older releases lack some (e.g. zoxide before Ubuntu 22.04). Install
     # the rest rather than letting one unknown name fail the whole lot.
     ok=() skipped=()
-    for p in $need_apt; do
-      if apt-cache show "$p" >/dev/null 2>&1; then ok+=("$p"); else skipped+=("$p"); fi
-    done
-    [ ${#skipped[@]} -eq 0 ] || echo "warning: not in this release's apt, skipped: ${skipped[*]}" >&2
+    if [ "$PM" = apt ]; then
+      "${sudo[@]}" apt-get update -q
+      for p in $need_pkg; do
+        if apt-cache show "$p" >/dev/null 2>&1; then ok+=("$p"); else skipped+=("$p"); fi
+      done
+    else
+      # One query for the lot: the names the enabled repos have
+      # shellcheck disable=SC2086
+      avail="$("${sudo[@]}" dnf repoquery -q --qf '%{name}\n' $need_pkg 2>/dev/null | sort -u)" || true
+      for p in $need_pkg; do
+        if grep -qxF "$p" <<< "$avail"; then ok+=("$p"); else skipped+=("$p"); fi
+      done
+    fi
+    [ ${#skipped[@]} -eq 0 ] || echo "warning: not in this release's $PM repos, skipped: ${skipped[*]}" >&2
     if [ ${#ok[@]} -gt 0 ]; then
-      "${sudo[@]}" env DEBIAN_FRONTEND=noninteractive \
-        apt-get install -y -q --no-install-recommends "${ok[@]}"
+      if [ "$PM" = apt ]; then
+        "${sudo[@]}" env DEBIAN_FRONTEND=noninteractive \
+          apt-get install -y -q --no-install-recommends "${ok[@]}"
+      else
+        "${sudo[@]}" dnf install -y -q --setopt=install_weak_deps=False "${ok[@]}"
+      fi
     fi
   fi
 fi
@@ -181,7 +224,7 @@ if [ -n "$need_get" ]; then
   hash -r
 fi
 
-if [ -z "$need_apt" ] && [ -z "$need_get" ]; then
+if [ -z "$need_pkg" ] && [ -z "$need_get" ]; then
   echo "programs: all present"
 fi
 
