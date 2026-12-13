@@ -5,6 +5,11 @@
 -- Install one from https://www.nerdfonts.com and set your terminal to use it.
 vim.g.have_nerd_font = true
 
+-- Neovim's built-in SQL ftplugin maps a dozen insert-mode completions that
+-- start with <C-c> (<C-c>a, <C-c>k, ...), so <C-c> waits for a second key
+-- instead of leaving insert mode. sqls handles completion, so turn them off.
+vim.g.omni_sql_no_default_maps = 1
+
 local opt = vim.opt
 
 -- Line numbers
