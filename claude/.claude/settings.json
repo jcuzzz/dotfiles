@@ -1,10 +1,9 @@
 {
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "effortLevel": "high"
-    }
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
   },
-  "theme": "auto",
   "hooks": {
     "SessionStart": [
       {
@@ -19,9 +18,14 @@
       }
     ]
   },
-  "attribution": {
-    "commit": "",
-    "pr": "",
-    "sessionUrl": false
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "high"
+    }
+  },
+  "theme": "auto",
+  "agentPushNotifEnabled": true,
+  "enabledPlugins": {
+    "pyright-lsp@claude-plugins-official": true
   }
 }
