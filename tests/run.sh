@@ -355,9 +355,12 @@ if command -v tmux >/dev/null 2>&1; then
          new-session -d -x 80 -y 24 \; display -p '#{pane_in_mode} #{prefix}' 2>&1 || true)"
   tmux -L "$sock" kill-server 2>/dev/null || true
   check "config loads without errors ($(tmux -V))" [ "$res" = "0 $prefix" ]
-  res="$(env -i HOME="$H" PATH=/usr/bin:/bin SSH_CONNECTION='1 2 3 4' tmux -L "$sock" \
+  # A socket of its own: kill-server returns before the old server is gone,
+  # and a client reusing its socket can reach it as it exits ("server
+  # exited unexpectedly")
+  res="$(env -i HOME="$H" PATH=/usr/bin:/bin SSH_CONNECTION='1 2 3 4' tmux -L "$sock-ssh" \
          new-session -d \; show -gv status-left 2>&1 || true)"
-  tmux -L "$sock" kill-server 2>/dev/null || true
+  tmux -L "$sock-ssh" kill-server 2>/dev/null || true
   check "over SSH the status bar shows the host" grep -q '#h' <<< "$res"
 else
   skip "tmux not installed"
