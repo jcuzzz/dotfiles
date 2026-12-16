@@ -68,6 +68,7 @@ lua/plugins/
   editor.lua              surround, autopairs, todo-comments, sessions
   navigation.lua          trouble, aerial outline
   terminal.lua            toggleterm, lazygit
+  markdown.lua            in-buffer rendering, browser preview
   dap.lua                 debugger
   testing.lua             neotest
 ```
