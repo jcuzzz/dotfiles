@@ -169,8 +169,14 @@ if [ -n "$need_pkg" ]; then
     [ ${#skipped[@]} -eq 0 ] || echo "warning: not in this release's $PM repos, skipped: ${skipped[*]}" >&2
     if [ ${#ok[@]} -gt 0 ]; then
       if [ "$PM" = apt ]; then
-        "${sudo[@]}" env DEBIAN_FRONTEND=noninteractive \
-          apt-get install -y -q --no-install-recommends "${ok[@]}"
+        apt_install=("${sudo[@]}" env DEBIAN_FRONTEND=noninteractive
+                     apt-get install -y -q --no-install-recommends "${ok[@]}")
+        # A mirror can drop a package version between update and install.
+        if ! "${apt_install[@]}"; then
+          echo "warning: apt install failed, refreshing package lists and retrying once" >&2
+          "${sudo[@]}" apt-get update -q
+          "${apt_install[@]}"
+        fi
       else
         "${sudo[@]}" dnf install -y -q --setopt=install_weak_deps=False "${ok[@]}"
       fi
