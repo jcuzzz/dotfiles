@@ -1,7 +1,7 @@
 # dotfiles
 
-Personal Bash, tmux, Neovim, Vim, Git, Starship, psql, herdr and Claude Code
-settings for one person working across:
+Personal Bash, tmux, Neovim, Vim, Git, Starship, psql, herdr, Claude Code
+and Tridactyl (Firefox) settings for one person working across:
 
 - a **workstation**: WSL Ubuntu or a Linux desktop (Ubuntu or Fedora), with a
   full Neovim IDE
@@ -86,6 +86,7 @@ like `$HOME`):
 | `psql` | `~/.psqlrc` | ✓ | ✓ | |
 | `herdr` | `~/.config/herdr/config.toml` ([herdr](#herdr)) | ✓ | | |
 | `claude` | `~/.claude/settings.json` ([Claude Code](#claude-code)) | ✓ | | |
+| `tridactyl` | `~/.config/tridactyl/` ([Firefox](#firefox-tridactyl)) | ✓ | | |
 
 Packages are the only difference between profiles. The config files
 themselves are the same on every machine. Anything optional (fzf, zoxide,
@@ -336,6 +337,29 @@ workstation. It turns off Claude's co-author line in commits and PRs
 claude` added. Credentials, history and the hook script stay in `~/.claude/`,
 which is a real directory and never in git. A setting changed from inside
 Claude Code shows up in `git diff`; commit it like any other edit.
+
+## Firefox (Tridactyl)
+
+[Tridactyl](https://github.com/tridactyl/tridactyl) gives Firefox vim keys.
+Two steps are by hand, once per machine:
+
+1. Install the extension from
+   [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/tridactyl-vim/).
+2. In Firefox run `:nativeinstall` and paste the command it copies into a
+   shell. This native messenger lets the extension read files and run
+   commands as you; `tridactylrc` and the nvim key need it. Then run
+   `:source`. Later Firefox starts load `tridactylrc` by themselves.
+
+| Keys | Do |
+|---|---|
+| `H` / `L` | previous / next tab (like nvim buffers) |
+| `J` / `K` | history back / forward |
+| `Space fb`, `Space bd`, `Space bo` | pick a tab, close it, close the others |
+| `/`, `n`, `N` | search |
+| `Ctrl-i` in a text box | edit it in nvim |
+
+The rest is Tridactyl's defaults (`:help`). `editorcmd` expects Ptyxis and
+`~/.local/bin/nvim`; change it on a machine with another terminal.
 
 ## psql
 

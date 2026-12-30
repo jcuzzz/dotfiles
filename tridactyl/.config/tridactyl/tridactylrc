@@ -1,0 +1,29 @@
+" ~/.config/tridactyl/tridactylrc (Tridactyl, vim keys for Firefox)
+" Reload after editing: :source
+" Comments need a line of their own: Tridactyl has no trailing comments.
+" Deleting a bind here does not undo it in Firefox: also run :unbind or :reset.
+
+" ── Tabs and history ─────────────────────────────────────────────────────
+" H/L walk the tabs, as they walk buffers in nvim. That displaces
+" Tridactyl's back/forward, which move to J/K.
+bind H tabprev
+bind L tabnext
+bind J back
+bind K forward
+
+" ── Search ───────────────────────────────────────────────────────────────
+bind / fillcmdline find
+bind n findnext --search-from-view
+bind N findnext --search-from-view --reverse
+
+" ── Space as leader, same keys as nvim ───────────────────────────────────
+" fb: pick a tab   bd: close this tab   bo: close all the others
+bind <Space>fb fillcmdline tab
+bind <Space>bd tabclose
+bind <Space>bo tabonly
+
+" ── Editor ───────────────────────────────────────────────────────────────
+" Ctrl-i in a text box edits it in nvim; :wq puts the text back.
+" -s keeps ptyxis in the foreground until nvim exits, which Tridactyl needs.
+" Full path because a desktop-launched Firefox lacks ~/.local/bin on PATH.
+set editorcmd ptyxis -s -- $HOME/.local/bin/nvim %f

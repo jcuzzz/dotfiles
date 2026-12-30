@@ -49,7 +49,8 @@ expected() { # profile -> "target package-path" lines
 .config/starship.toml starship/.config/starship.toml
 .psqlrc psql/.psqlrc"
   [ "$1" = workstation ] && echo ".config/herdr/config.toml herdr/.config/herdr/config.toml
-.claude/settings.json claude/.claude/settings.json"
+.claude/settings.json claude/.claude/settings.json
+.config/tridactyl tridactyl/.config/tridactyl"
   return 0
 }
 links_ok() { # profile: every expected target is a link resolving into the repo
@@ -124,8 +125,8 @@ for profile in server minimal workstation minimal server; do
   check "-> $profile: ~/.config never becomes a link" config_not_folded
 done
 inst --profile minimal >/dev/null 2>&1
-check "minimal leaves no tmux/nvim/herdr/claude links behind" \
-  bash -c '[ ! -e "$1/.config/tmux" ] && [ ! -e "$1/.config/nvim" ] && [ ! -e "$1/.config/herdr/config.toml" ] && [ ! -e "$1/.claude/settings.json" ]' _ "$H"
+check "minimal leaves no tmux/nvim/herdr/claude/tridactyl links behind" \
+  bash -c '[ ! -e "$1/.config/tmux" ] && [ ! -e "$1/.config/nvim" ] && [ ! -e "$1/.config/herdr/config.toml" ] && [ ! -e "$1/.claude/settings.json" ] && [ ! -e "$1/.config/tridactyl" ]' _ "$H"
 
 # ── Dry run ──────────────────────────────────────────────────────────────────
 section "dry run"

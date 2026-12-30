@@ -17,10 +17,10 @@ set -euo pipefail
 
 DOTFILES="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
-ALL="bash git vim tmux nvim nvim-lite starship psql herdr claude"
+ALL="bash git vim tmux nvim nvim-lite starship psql herdr claude tridactyl"
 packages() {
   case "$1" in
-    workstation) echo "bash git vim tmux nvim starship psql herdr claude" ;;
+    workstation) echo "bash git vim tmux nvim starship psql herdr claude tridactyl" ;;
     server)      echo "bash git vim tmux nvim-lite starship psql" ;;
     minimal)     echo "bash git vim" ;;
     *) return 1 ;;
